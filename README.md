@@ -1,0 +1,99 @@
+# hermes-aniwaffle
+
+[Aniwaffle](https://aniwaffle.com) text-to-speech as a [Hermes Agent](https://github.com/NousResearch/hermes-agent) speech provider. Aniwaffle's Waffle models speak Japanese-first, anime-style voices and take inline emotion, delivery and sound tags.
+
+- **Replies and voice notes**: `text_to_speech` and read-aloud get a WAV file. When ffmpeg is installed, Hermes delivers it as a mono Opus voice note (48 kbps).
+- **Voice mode**: each sentence streams over Aniwaffle's WebSocket as raw PCM, so playback starts before the sentence is fully generated.
+- **Tags**: valid Waffle tags in the reply are kept; markup Aniwaffle cannot read is removed and open spans are closed, so common tag mistakes do not get a line rejected and left silent (see [Tags](#tags)).
+
+The plugin registers one TTS provider, `aniwaffle`. It adds no tools, hooks or Python dependencies (it uses the `httpx` and `websockets` that Hermes ships). Maintained by the Aniwaffle team.
+
+## Install
+
+From the plugin catalog, once listed:
+
+```bash
+hermes plugins install aniwaffle --enable
+```
+
+Or from this repository:
+
+```bash
+hermes plugins install NaryaAI/hermes-aniwaffle --enable
+```
+
+Then select the provider and add your key (create one under **API keys** in Aniwaffle Studio):
+
+```bash
+hermes config set tts.provider aniwaffle
+echo 'ANIWAFFLE_API_KEY=<your Aniwaffle API key>' >> ~/.hermes/.env
+```
+
+`hermes tools` lists the provider as **Aniwaffle** and prompts for the key. Requires Hermes 0.21.6 or newer.
+
+Under `plugins.isolation: host`, voice mode speaks each sentence as a whole file instead of streaming it, because Hermes cannot stream audio out of the plugin host process.
+
+## Configure
+
+```yaml
+tts:
+  provider: aniwaffle
+  voice: builtin_voice_062          # optional; Nagi, a built-in voice, is the default
+  model: waffle:0.1-flash-preview   # optional; omit for Waffle Mono, the API default
+```
+
+| `tts.model` | Notes |
+| --- | --- |
+| `waffle:0.1-preview` | Waffle Mono, the API default. |
+| `waffle:0.1-flash-preview` | Waffle Mono Flash: fastest to start speaking and cheaper, with more restrained emotion. A good fit for voice mode. |
+| `waffle:0.1-stereo-preview` | Waffle Stereo: two channels and position tags such as `<left:near>`. Hermes plays and delivers speech in mono: voice mode plays a mono mix, and whole replies become mono Opus when ffmpeg is installed. Only the WAV the plugin writes keeps both channels, so the positioning does not reach the listener. |
+
+Every voice works with every model. `tts.voice` takes any voice ID from `GET /v1/voices` (built-in voices and your workspace's own). Voices carry a `commercial_use` flag there; check it before using the audio commercially. `tts.speed` is ignored: Aniwaffle has no speed control.
+
+Plugin settings (`hermes plugins config aniwaffle`, or the plugin's page in Desktop settings):
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `base_url` | `https://aniwaffle.com` | Use `https://jp.aniwaffle.com` for listeners in Japan. Must be `https`. |
+| `output_format` | `pcm_48000` | PCM sample rate requested from Aniwaffle, for the WAV file and for streaming: `pcm_48000`, `pcm_44100` or `pcm_24000`. |
+
+Before a workspace's first top-up, Aniwaffle accepts at most 500 characters per request. Hermes splits long text at 4,000 characters for a plugin provider, so lower its cap until then:
+
+```bash
+hermes config set tts.aniwaffle.max_text_length 450
+```
+
+## Tags
+
+Write tags in the reply (for example through your persona or system prompt):
+
+```text
+<happy>Welcome back!</happy> [laughing] <whispering>I saved you a seat.</whispering>
+```
+
+- Emotion spans: `<happy>`, `<sad>`, `<angry>`, `<afraid>`, `<disgusted>`, `<surprised>`, `<embarrassed>`.
+- Delivery spans: `<whispering>`, `<shouting>`. Nest emotion outside delivery: `<happy><whispering>…</whispering></happy>`.
+- Sounds: `[sighing]`, `[gasping]`, `[sniffing]`, `[laughing]`, `[groaning]`, `[crying]`, `[coughing]`.
+- Bracket cues such as `[happy] … [sad] …` also work, but not mixed with paired tags in one request.
+- Position spans (`<center>`, `<left:near>`, `<left:far>`, `<right:near>`, `<right:far>`) and cues such as `[left:near]` need Waffle Stereo.
+
+Aniwaffle rejects a whole request when a tag is unknown, unclosed or nested in the wrong order, so the plugin cleans every text before sending it:
+
+- Hermes's speech text cleanup turns closing tags such as `</happy>` into `< >`; the plugin restores them.
+- Spans left open are closed at the end of the text, and stray closing tags are dropped. Kept tags are written in their plain form (`<happy >` and `<happy/>` become `<happy>`).
+- Unknown tags (`[笑]`, `<b>`, `[face:joy]`), position tags outside Waffle Stereo, and bracket cues mixed with paired tags are removed. A literal `<`, `[` or `\` is escaped.
+- A text left with only emotion, delivery or position tags is not sent.
+
+In voice mode Hermes cuts a reply into sentences at `.`, `!` or `?` followed by a space before the provider sees it, and each sentence is its own request. A span covering several such sentences colors only the first one. Japanese text is not cut at `。` or `！`, so a span across Japanese sentences keeps working.
+
+## Disclosure
+
+The plugin sends the text being spoken, the voice ID, the model and your `ANIWAFFLE_API_KEY` (as an `Authorization: Bearer` header) to `aniwaffle.com`, or to the `base_url` you set, and receives the audio. Speech is billed to the key's Aniwaffle workspace. Aniwaffle can keep generated audio in the workspace's history in Studio. Audio files are written to Hermes's audio cache. `list_voices()` reads the workspace's voice list from the same host. The plugin reads the key only through Hermes's secret scope, does not log the text or the key, runs no shell commands, starts no background processes and sends no telemetry.
+
+## Tests
+
+Offline, with the Python of a Hermes install:
+
+```bash
+<hermes-venv>/bin/python -m unittest discover -s tests
+```
