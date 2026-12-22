@@ -8,6 +8,12 @@
 
 The plugin registers one TTS provider, `aniwaffle`. It adds no tools, hooks or Python dependencies (it uses the `httpx` and `websockets` that Hermes ships). Maintained by the Aniwaffle team.
 
+## Demo
+
+https://github.com/user-attachments/assets/baf794dc-3518-4de1-ba92-a6213f73658b
+
+Hermes 1.0.8 in voice mode, in real time (unmute the player). The messages are typed, GPT-4.1 writes the replies, and Aniwaffle speaks them with the default voice, Nagi.
+
 ## Install
 
 From the plugin catalog, once listed:
@@ -29,7 +35,7 @@ hermes config set tts.provider aniwaffle
 echo 'ANIWAFFLE_API_KEY=<your Aniwaffle API key>' >> ~/.hermes/.env
 ```
 
-`hermes tools` lists the provider as **Aniwaffle** and prompts for the key. Requires Hermes 0.21.6 or newer. Tested with Hermes 1.0.8.
+`hermes tools` lists the provider as **Aniwaffle** and prompts for the key. Requires Hermes 0.21.6 or newer. Tested with Hermes 1.0.8. In the Hermes terminal, `/voice on` and then `/voice tts` make it speak its replies; Hermes also needs a speech-to-text provider before it turns voice mode on.
 
 On the Free plan, Aniwaffle accepts at most 500 characters per request, and Hermes sends a plugin provider up to 4,000. Lower the cap so longer replies are split instead of rejected:
 
