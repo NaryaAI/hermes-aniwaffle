@@ -27,17 +27,17 @@ KEY_ENV = "ANIWAFFLE_API_KEY"
 KEYS_URL = "https://aniwaffle.com/app/keys"
 DEFAULT_BASE_URL = "https://aniwaffle.com"
 DEFAULT_VOICE = "builtin_voice_062"  # Nagi, a built-in voice every workspace can use
-DEFAULT_FORMAT = "pcm_48000"
-PCM_FORMATS = ("pcm_48000", "pcm_44100", "pcm_24000")
+DEFAULT_FORMAT = "pcm_24000"  # every plan includes it; Free and Starter reject higher rates
+PCM_FORMATS = ("pcm_24000", "pcm_44100", "pcm_48000")
 # POST /v1/tts answers once the whole utterance is generated.
 HTTP_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 STREAM_IDLE_SECONDS = 60.0
 
 _POSITION = ("center", "left:near", "left:far", "right:near", "right:far")  # Waffle Stereo only
-_EMOTION = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "embarrassed", "aroused")
+_EMOTION = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "embarrassed")
 _DELIVERY = ("whispering", "shouting")
-_SOUNDS = frozenset({
-    "sighing", "gasping", "panting", "sniffing", "laughing", "groaning", "crying", "coughing", "licking"})
+_SOUNDS = frozenset({"sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing"})
+# Not listed: <aroused>, [panting] and [licking], which fail unless the workspace enables adult audio.
 # Span nesting order, outside to inside: position, emotion, delivery.
 _RANK = {**dict.fromkeys(_POSITION, 0), **dict.fromkeys(_EMOTION, 1), **dict.fromkeys(_DELIVERY, 2)}
 _TOKEN = re.compile(
@@ -48,23 +48,22 @@ _TOKEN = re.compile(
     r"|\[(?P<bracket>[^\[\]\n]{0,40})\]"
     r"|(?P<literal>[\\\[<])"
 )
-# Spans and emotion/delivery/position cues: a text of only these has nothing to speak (sounds do count).
-_CUES = re.compile(r"</?[\w:]+>|\[(?:%s)\]" % "|".join(map(re.escape, _RANK)))
+# A text of only spans has nothing to speak (sounds do count).
+_SPANS = re.compile(r"</?[\w:]+>")
 
 
 def waffle_text(text: str, stereo: bool = False) -> str:
     """Keep valid Waffle tags, drop other markup, escape literals and balance every span.
 
     Repairs closing tags mangled by Hermes's normaliser, writes kept tags in their plain form,
-    closes spans left open (a sentence cut from a longer span), drops tags in the wrong nesting
-    order, position tags outside Waffle Stereo, and bracket cues mixed with paired tags (Waffle
-    rejects the mix). Returns "" when nothing speakable is left.
+    closes spans left open (a sentence cut from a longer span), and drops tags in the wrong nesting
+    order, position tags outside Waffle Stereo and bracketed directions such as [happy], since
+    brackets are for sounds only. Returns "" when nothing speakable is left.
     """
     def usable(tag: Optional[str]) -> bool:  # a span tag this model accepts
         rank = _RANK.get(tag)
         return rank is not None and (stereo or rank > 0)
 
-    paired = any(usable(m["tag"]) for m in _TOKEN.finditer(text))
     stack: list[tuple[str, bool]] = []  # open spans as (tag, kept)
 
     def token(m: re.Match) -> str:
@@ -73,8 +72,7 @@ def waffle_text(text: str, stereo: bool = False) -> str:
         if m["literal"]:
             return "\\" + m["literal"]
         if m["bracket"] is not None:
-            name = m["bracket"]
-            return m[0] if name in _SOUNDS or (usable(name) and not paired) else ""
+            return m[0] if m["bracket"] in _SOUNDS else ""
         tag = m["tag"]
         if m["mangled"] is not None or m["close"]:
             if stack and (tag is None or stack[-1][0] == tag):
@@ -89,7 +87,7 @@ def waffle_text(text: str, stereo: bool = False) -> str:
         return f"<{tag}>" if kept else ""  # plain form: Waffle rejects <happy > and <happy/>
 
     out = _TOKEN.sub(token, text.strip()) + "".join(f"</{name}>" for name, kept in reversed(stack) if kept)
-    return out.strip() if _CUES.sub("", out).strip() else ""
+    return out.strip() if _SPANS.sub("", out).strip() else ""
 
 
 class AniwaffleTTS(TTSProvider):
@@ -205,7 +203,7 @@ class AniwaffleTTS(TTSProvider):
             raise ValueError("Nothing to speak after removing markup Aniwaffle cannot read")
         body = {"text": spoken, "voice_id": voice or DEFAULT_VOICE, "output_format": self._format()}
         if model:
-            body["model"] = model  # omitted: the API default, Waffle Mono
+            body["model"] = model  # omitted: the workspace default (Mono Flash on Free, Mono on paid plans)
         return body
 
     def _headers(self) -> dict[str, str]:
@@ -252,7 +250,8 @@ def _raise_for_error(response: httpx.Response) -> None:
     except ValueError:
         error = {"detail": response.text[:200]}
     hint = {401: f" Check {KEY_ENV}.",
-            402: " Top up credits; before the first top-up a request is capped at 500 characters.",
+            402: " Check your credits. A Free request is capped at 500 characters: "
+                 "run `hermes config set tts.aniwaffle.max_text_length 450`.",
             }.get(response.status_code, "")
     retry = f" Retry after {response.headers['Retry-After']} s." if "Retry-After" in response.headers else ""
     raise RuntimeError(f"Aniwaffle TTS failed ({response.status_code} {error.get('code', 'error')}): "

@@ -19,7 +19,7 @@ config_schema:
     description: "https://aniwaffle.com, or https://jp.aniwaffle.com for listeners in Japan. The API key is sent to this host."
   output_format:
     type: str
-    choices: [pcm_48000, pcm_44100, pcm_24000]
-    default: pcm_48000
+    choices: [pcm_24000, pcm_44100, pcm_48000]
+    default: pcm_24000
     label: "Audio format"
-    description: "16-bit PCM sample rate requested from Aniwaffle, for files and for streaming. 48 kHz is the highest quality."
+    description: "16-bit PCM sample rate requested from Aniwaffle, for files and for streaming. Free and Starter plans support 24 kHz only."

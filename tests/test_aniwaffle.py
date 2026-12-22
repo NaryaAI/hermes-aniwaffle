@@ -33,7 +33,7 @@ TAGGED = "<happy>嬉しい！</happy> [laughing] <whispering>秘密だよ。</wh
 class WaffleTextTest(unittest.TestCase):
     def test_valid_tags_pass_through(self):
         self.assertEqual(waffle_text(TAGGED), TAGGED)
-        self.assertEqual(waffle_text("[happy] おはよう！ [sad] 雨だね。"), "[happy] おはよう！ [sad] 雨だね。")
+        self.assertEqual(waffle_text("<happy>おはよう！</happy> <sad>雨だね。</sad>"), "<happy>おはよう！</happy> <sad>雨だね。</sad>")
 
     def test_tags_survive_hermes_speech_normaliser(self):
         # Hermes cleans every spoken text first and turns </happy> into "< >".
@@ -48,16 +48,19 @@ class WaffleTextTest(unittest.TestCase):
     def test_markup_waffle_rejects_is_dropped(self):
         self.assertEqual(waffle_text("[笑]はい [face:joy]<b>そう</b>"), "はい そう")
         self.assertEqual(waffle_text("<happy>はい。</happy>[sad]いいえ。"), "<happy>はい。</happy>いいえ。")
+        self.assertEqual(waffle_text("[happy] おはよう！ [whispering] 秘密。"), "おはよう！  秘密。")
         self.assertEqual(waffle_text("<left:near>Over here.</left:near>"), "Over here.")
         self.assertEqual(waffle_text("<whispering><happy>x</happy></whispering>"), "<whispering>x</whispering>")
         self.assertEqual(waffle_text("<happy >はい</happy >"), "<happy>はい</happy>")
         self.assertEqual(waffle_text("<happy/>はい"), "<happy>はい</happy>")
 
     def test_stereo_position_tags(self):
-        self.assertEqual(waffle_text("[right:far] Over here!", stereo=True), "[right:far] Over here!")
-        self.assertEqual(waffle_text("[right:far] Over here!"), "Over here!")
-        # Paired position spans and bracket cues are two styles; Waffle rejects the mix.
-        self.assertEqual(waffle_text("<left:near>[happy] Hi.</left:near>", stereo=True), "<left:near> Hi.</left:near>")
+        self.assertEqual(waffle_text("<right:far>Over here!</right:far>", stereo=True), "<right:far>Over here!</right:far>")
+        self.assertEqual(waffle_text("[right:far] Over here!", stereo=True), "Over here!")
+
+    def test_adult_tags_are_dropped(self):
+        # The API rejects the whole request unless the workspace has adult audio enabled.
+        self.assertEqual(waffle_text("<aroused>Hi there.</aroused> [panting] [licking]"), "Hi there.")
 
     def test_literals_are_escaped(self):
         self.assertEqual(waffle_text("3 < 5 a\\b"), "3 \\< 5 a\\\\b")
@@ -88,7 +91,7 @@ class FakeSocket:
 
 
 def audio(data, **extra):
-    return {"event": "audio", "seq": 1, "format": "pcm_48000", "audio": base64.b64encode(data).decode(), **extra}
+    return {"event": "audio", "seq": 1, "format": "pcm_24000", "audio": base64.b64encode(data).decode(), **extra}
 
 
 @mock.patch.dict(os.environ, {"ANIWAFFLE_API_KEY": "test-key"})
@@ -105,28 +108,28 @@ class ProviderTest(unittest.TestCase):
         return calls, mock.patch.object(aw.httpx, "post", fake_post)
 
     def test_synthesize_writes_wav(self):
-        calls, patch = self.post(headers={"X-Audio-Format": "pcm_48000", "X-Audio-Channels": "1"})
+        calls, patch = self.post(headers={"X-Audio-Format": "pcm_24000", "X-Audio-Channels": "1"})
         with patch, tempfile.TemporaryDirectory() as tmp:
             path = self.provider().synthesize("<happy>こんにちは</happy>", str(Path(tmp) / "a.mp3"), format="mp3")
             self.assertTrue(path.endswith("a.wav"))
             with wave.open(path) as wav:
-                self.assertEqual((wav.getframerate(), wav.getnchannels(), wav.getnframes()), (48000, 1, 2))
+                self.assertEqual((wav.getframerate(), wav.getnchannels(), wav.getnframes()), (24000, 1, 2))
         self.assertEqual(calls[0]["url"], "https://aniwaffle.com/v1/tts")
         self.assertEqual(calls[0]["headers"], {"Authorization": "Bearer test-key"})
         self.assertEqual(calls[0]["json"], {
-            "text": "<happy>こんにちは</happy>", "voice_id": "builtin_voice_062", "output_format": "pcm_48000"})
+            "text": "<happy>こんにちは</happy>", "voice_id": "builtin_voice_062", "output_format": "pcm_24000"})
 
     def test_synthesize_uses_settings_model_and_channels(self):
-        calls, patch = self.post(headers={"X-Audio-Format": "pcm_24000", "X-Audio-Channels": "2"})
-        provider = self.provider(base_url="https://jp.aniwaffle.com/", output_format="pcm_24000")
+        calls, patch = self.post(headers={"X-Audio-Format": "pcm_48000", "X-Audio-Channels": "2"})
+        provider = self.provider(base_url="https://jp.aniwaffle.com/", output_format="pcm_48000")
         with patch, tempfile.TemporaryDirectory() as tmp:
             path = provider.synthesize("<left:near>Hi</left:near>", str(Path(tmp) / "a.wav"),
                                        voice="v1", model="waffle:0.1-stereo-preview")
             with wave.open(path) as wav:
-                self.assertEqual((wav.getframerate(), wav.getnchannels()), (24000, 2))
+                self.assertEqual((wav.getframerate(), wav.getnchannels()), (48000, 2))
         self.assertEqual(calls[0]["url"], "https://jp.aniwaffle.com/v1/tts")
         self.assertEqual(calls[0]["json"], {"text": "<left:near>Hi</left:near>", "voice_id": "v1",
-                                            "output_format": "pcm_24000", "model": "waffle:0.1-stereo-preview"})
+                                            "output_format": "pcm_48000", "model": "waffle:0.1-stereo-preview"})
 
     def test_api_error_names_the_code(self):
         _, patch = self.post(400, json.dumps({"code": "invalid_voice", "detail": "No such voice"}).encode())
@@ -139,12 +142,17 @@ class ProviderTest(unittest.TestCase):
         with patch, self.assertRaisesRegex(RuntimeError, r"429 rate_limited.*Retry after 3 s.*req_1"):
             self.provider().synthesize("はい", "/tmp/unused.wav")
 
-    def test_unknown_output_format_falls_back_to_pcm_48000(self):
-        calls, patch = self.post(headers={"X-Audio-Format": "pcm_48000"})
+    def test_long_text_on_free_says_how_to_fix_it(self):
+        _, patch = self.post(402, json.dumps({"code": "insufficient_credit"}).encode())
+        with patch, self.assertRaisesRegex(RuntimeError, "max_text_length 450"):
+            self.provider().synthesize("はい", "/tmp/unused.wav")
+
+    def test_unknown_output_format_falls_back_to_pcm_24000(self):
+        calls, patch = self.post(headers={"X-Audio-Format": "pcm_24000"})
         provider = self.provider(output_format="mp3_44100")
         with patch, tempfile.TemporaryDirectory() as tmp:
             provider.synthesize("はい", str(Path(tmp) / "a.wav"))
-        self.assertEqual((calls[0]["json"]["output_format"], provider.stream_sample_rate), ("pcm_48000", 48000))
+        self.assertEqual((calls[0]["json"]["output_format"], provider.stream_sample_rate), ("pcm_24000", 24000))
 
     def test_key_only_goes_to_https(self):
         with self.assertRaisesRegex(ValueError, "https"):
@@ -157,7 +165,7 @@ class ProviderTest(unittest.TestCase):
         self.assertEqual(chunks, [b"\x01\x02", b"\x03\x04"])
         self.assertEqual(connect.call_args.args[0], "wss://aniwaffle.com/v1/tts/stream")
         self.assertEqual(socket.sent, [
-            {"event": "start", "request": {"voice_id": "builtin_voice_062", "output_format": "pcm_48000",
+            {"event": "start", "request": {"voice_id": "builtin_voice_062", "output_format": "pcm_24000",
                                            "model": "waffle:0.1-flash-preview"}},
             {"event": "text", "text": "<happy>A。B。</happy>"},
             {"event": "stop"}])
