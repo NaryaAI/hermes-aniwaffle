@@ -88,7 +88,7 @@ Aniwaffle rejects a whole request when a tag is unknown, unclosed or nested in t
 
 - Hermes's speech text cleanup turns closing tags such as `</happy>` into `< >`; the plugin restores them.
 - Spans left open are closed at the end of the text, and stray closing tags are dropped. Kept tags are written in their plain form (`<happy >` and `<happy/>` become `<happy>`).
-- Unknown tags (`[笑]`, `<b>`, `[face:joy]`), position tags outside Waffle Stereo, bracketed directions such as `[happy]`, and adult tags are removed. A literal `<`, `[` or `\` is escaped.
+- Unknown tags (`[笑]`, `<b>`, `[face:joy]`), position tags outside Waffle Stereo, and bracketed directions such as `[happy]` are removed. A literal `<`, `[` or `\` is escaped.
 - A text left with only emotion, delivery or position spans is not sent.
 
 In voice mode Hermes cuts a reply into sentences at `.`, `!` or `?` followed by a space before the provider sees it, and each sentence is its own request. A span covering several such sentences colors only the first one. Japanese text is not cut at `。` or `！`, so a span across Japanese sentences keeps working.

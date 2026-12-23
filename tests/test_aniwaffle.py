@@ -58,9 +58,10 @@ class WaffleTextTest(unittest.TestCase):
         self.assertEqual(waffle_text("<right:far>Over here!</right:far>", stereo=True), "<right:far>Over here!</right:far>")
         self.assertEqual(waffle_text("[right:far] Over here!", stereo=True), "Over here!")
 
-    def test_adult_tags_are_dropped(self):
-        # The API rejects the whole request unless the workspace has adult audio enabled.
-        self.assertEqual(waffle_text("<aroused>Hi there.</aroused> [panting] [licking]"), "Hi there.")
+    def test_tags_that_need_a_workspace_setting_are_sent(self):
+        # Aniwaffle decides whether the key may use them.
+        text = "<aroused>Hi there.</aroused> [panting] [licking]"
+        self.assertEqual(waffle_text(prepare_spoken_text(text)), text)
 
     def test_literals_are_escaped(self):
         self.assertEqual(waffle_text("3 < 5 a\\b"), "3 \\< 5 a\\\\b")

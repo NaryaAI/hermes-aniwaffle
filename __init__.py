@@ -34,10 +34,10 @@ HTTP_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 STREAM_IDLE_SECONDS = 60.0
 
 _POSITION = ("center", "left:near", "left:far", "right:near", "right:far")  # Waffle Stereo only
-_EMOTION = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "embarrassed")
+_EMOTION = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "embarrassed", "aroused")
 _DELIVERY = ("whispering", "shouting")
-_SOUNDS = frozenset({"sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing"})
-# Not listed: <aroused>, [panting] and [licking], which fail unless the workspace enables adult audio.
+_SOUNDS = frozenset({"sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing", "panting", "licking"})
+# aroused, panting and licking need a workspace setting; Aniwaffle decides whether the key may use them.
 # Span nesting order, outside to inside: position, emotion, delivery.
 _RANK = {**dict.fromkeys(_POSITION, 0), **dict.fromkeys(_EMOTION, 1), **dict.fromkeys(_DELIVERY, 2)}
 _TOKEN = re.compile(
