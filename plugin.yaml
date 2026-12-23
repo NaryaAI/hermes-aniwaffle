@@ -1,5 +1,5 @@
 name: aniwaffle
-version: 0.1.0
+version: 0.1.1
 description: "Aniwaffle text-to-speech for Hermes: set tts.provider: aniwaffle and ANIWAFFLE_API_KEY. Japanese-first anime-style voices with emotion, delivery and sound tags; whole replies as WAV and sentence-by-sentence PCM streaming in voice mode."
 author: Aniwaffle
 kind: backend
