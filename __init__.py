@@ -27,7 +27,7 @@ KEY_ENV = "ANIWAFFLE_API_KEY"
 KEYS_URL = "https://aniwaffle.com/app/keys"
 DEFAULT_BASE_URL = "https://aniwaffle.com"
 DEFAULT_VOICE = "builtin_voice_062"  # Nagi, a built-in voice every workspace can use
-DEFAULT_FORMAT = "pcm_24000"  # every plan includes it; Free and Starter reject higher rates
+DEFAULT_FORMAT = "pcm_24000"
 PCM_FORMATS = ("pcm_24000", "pcm_44100", "pcm_48000")
 # POST /v1/tts answers once the whole utterance is generated.
 HTTP_TIMEOUT = httpx.Timeout(300.0, connect=10.0)

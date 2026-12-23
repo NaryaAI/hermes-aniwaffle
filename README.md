@@ -74,7 +74,7 @@ Plugin settings (`hermes plugins config aniwaffle`, or the plugin's page in Desk
 | Setting | Default | Effect |
 | --- | --- | --- |
 | `base_url` | `https://aniwaffle.com` | Use `https://jp.aniwaffle.com` for listeners in Japan. Must be `https`. |
-| `output_format` | `pcm_24000` | PCM sample rate requested from Aniwaffle, for the WAV file and for streaming: `pcm_24000`, `pcm_44100` or `pcm_48000`. Free and Starter plans support `pcm_24000` only. |
+| `output_format` | `pcm_24000` | PCM sample rate requested from Aniwaffle, for the WAV file and for streaming: `pcm_24000`, `pcm_44100` or `pcm_48000`. |
 
 ## Tags
 

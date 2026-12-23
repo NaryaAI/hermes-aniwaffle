@@ -22,4 +22,4 @@ config_schema:
     choices: [pcm_24000, pcm_44100, pcm_48000]
     default: pcm_24000
     label: "Audio format"
-    description: "16-bit PCM sample rate requested from Aniwaffle, for files and for streaming. Free and Starter plans support 24 kHz only."
+    description: "16-bit PCM sample rate requested from Aniwaffle, for files and for streaming."
