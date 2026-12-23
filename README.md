@@ -16,7 +16,7 @@ Hermes 1.0.8 in voice mode, in real time (unmute the player). The messages are t
 
 ## Install
 
-From the plugin catalog, once listed:
+From the plugin catalog:
 
 ```bash
 hermes plugins install aniwaffle --enable
@@ -52,6 +52,13 @@ tts:
   provider: aniwaffle
   voice: builtin_voice_062          # optional; Nagi, a built-in voice, is the default
   model: waffle:0.1-flash-preview   # optional; omit for your workspace's default
+```
+
+To set the voice or model from the command line, add `--force`. Without it, Hermes 1.0.8 answers that `tts.voice` and `tts.model` are not recognized keys and saves nothing. The plugin reads both.
+
+```bash
+hermes config set --force tts.voice builtin_voice_062
+hermes config set --force tts.model waffle:0.1-flash-preview
 ```
 
 | `tts.model` | Notes |
