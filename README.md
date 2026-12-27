@@ -1,6 +1,6 @@
 # hermes-aniwaffle
 
-[Aniwaffle](https://aniwaffle.com) text-to-speech as a [Hermes Agent](https://github.com/NousResearch/hermes-agent) speech provider. Aniwaffle's Waffle models speak Japanese-first, anime-style voices and take inline emotion, delivery and sound tags.
+[Aniwaffle](https://aniwaffle.com?utm_source=github&utm_medium=referral&utm_campaign=integration-hermes-en) text-to-speech as a [Hermes Agent](https://github.com/NousResearch/hermes-agent) speech provider. Aniwaffle's Waffle models speak Japanese-first, anime-style voices and take inline emotion, delivery and sound tags.
 
 - **Replies and voice notes**: `text_to_speech` and read-aloud get a WAV file. When ffmpeg is installed, Hermes delivers it as a mono Opus voice note (48 kbps).
 - **Voice mode**: each sentence streams over Aniwaffle's WebSocket as raw PCM, so playback starts before the sentence is fully generated.
@@ -67,7 +67,7 @@ hermes config set --force tts.model waffle:0.1-flash-preview
 | `waffle:0.1-flash-preview` | Waffle Mono Flash, the default on Free: fastest to start speaking and cheaper, with more restrained emotion. A good fit for voice mode. |
 | `waffle:0.1-stereo-preview` | Waffle Stereo: two channels and position tags such as `<left:near>`. Hermes plays and delivers speech in mono: voice mode plays a mono mix, and whole replies become mono Opus when ffmpeg is installed. Only the WAV the plugin writes keeps both channels, so the positioning does not reach the listener. |
 
-Every voice works with every model. `tts.voice` takes any voice ID from `GET /v1/voices` (built-in voices and your workspace's own). Before commercial use, check both your [plan](https://aniwaffle.com/pricing) (Free is for personal use) and the voice's `commercial_use` flag there. `tts.speed` is ignored: Aniwaffle has no speed control.
+Every voice works with every model. `tts.voice` takes any voice ID from `GET /v1/voices` (built-in voices and your workspace's own). Before commercial use, check both your [plan](https://aniwaffle.com/pricing?utm_source=github&utm_medium=referral&utm_campaign=integration-hermes-en) (Free is for personal use) and the voice's `commercial_use` flag there. `tts.speed` is ignored: Aniwaffle has no speed control.
 
 Plugin settings (`hermes plugins config aniwaffle`, or the plugin's page in Desktop settings):
 
