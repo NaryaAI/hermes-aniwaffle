@@ -173,10 +173,12 @@ class ProviderTest(unittest.TestCase):
 
     def test_stream_mixes_stereo_down_to_mono(self):
         frames = b"".join(v.to_bytes(2, "little", signed=True) for v in (100, 300, -100, -300))
-        socket = FakeSocket([audio(frames, channels=2), {"event": "finish"}])
-        with mock.patch.object(aw, "connect", return_value=socket):
-            pcm = b"".join(self.provider().stream("Hi", model="waffle:0.1-stereo-preview"))
-        self.assertEqual(pcm, (200).to_bytes(2, "little", signed=True) + (-200).to_bytes(2, "little", signed=True))
+        for model in ("waffle:1.0-asmr", "waffle:0.1-stereo-preview"):  # the same model under both IDs
+            socket = FakeSocket([audio(frames, channels=2), {"event": "finish"}])
+            with mock.patch.object(aw, "connect", return_value=socket):
+                pcm = b"".join(self.provider().stream("<left:near>Hi</left:near>", model=model))
+            self.assertEqual(pcm, (200).to_bytes(2, "little", signed=True) + (-200).to_bytes(2, "little", signed=True))
+            self.assertIn("<left:near>Hi</left:near>", str(socket.sent))
 
     def test_stream_error_event_raises(self):
         socket = FakeSocket([{"event": "error", "code": "invalid_request", "detail": "bad tag"}])

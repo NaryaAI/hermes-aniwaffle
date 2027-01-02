@@ -33,7 +33,8 @@ PCM_FORMATS = ("pcm_24000", "pcm_44100", "pcm_48000")
 HTTP_TIMEOUT = httpx.Timeout(300.0, connect=10.0)
 STREAM_IDLE_SECONDS = 60.0
 
-_POSITION = ("center", "left:near", "left:far", "right:near", "right:far")  # Waffle Stereo only
+_POSITION = ("center", "left:near", "left:far", "right:near", "right:far")  # Waffle ASMR only
+_TWO_CHANNELS = ("waffle:1.0-asmr", "waffle:0.1-stereo-preview")  # Waffle ASMR, and its earlier ID
 _EMOTION = ("happy", "sad", "angry", "afraid", "disgusted", "surprised", "embarrassed", "aroused")
 _DELIVERY = ("whispering", "shouting")
 _SOUNDS = frozenset({"sighing", "gasping", "sniffing", "laughing", "groaning", "crying", "coughing", "panting", "licking"})
@@ -57,7 +58,7 @@ def waffle_text(text: str, stereo: bool = False) -> str:
 
     Repairs closing tags mangled by Hermes's normaliser, writes kept tags in their plain form,
     closes spans left open (a sentence cut from a longer span), and drops tags in the wrong nesting
-    order, position tags outside Waffle Stereo and bracketed directions such as [happy], since
+    order, position tags outside Waffle ASMR and bracketed directions such as [happy], since
     brackets are for sounds only. Returns "" when nothing speakable is left.
     """
     def usable(tag: Optional[str]) -> bool:  # a span tag this model accepts
@@ -166,7 +167,7 @@ class AniwaffleTTS(TTSProvider):
         """Yield 16-bit mono PCM at ``stream_sample_rate`` while the sentence is generated.
 
         One WebSocket per call and no shared state, so Hermes may run several at once.
-        Waffle Stereo audio is mixed down to mono, since Hermes's streaming path is mono.
+        Waffle ASMR audio is mixed down to mono, since Hermes's streaming path is mono.
         """
         if format != "pcm":
             raise NotImplementedError("Aniwaffle streams raw PCM only; use synthesize() for files")
@@ -198,7 +199,7 @@ class AniwaffleTTS(TTSProvider):
                     return
 
     def _request(self, text: str, voice: Optional[str], model: Optional[str]) -> dict[str, Any]:
-        spoken = waffle_text(text or "", stereo="stereo" in (model or ""))
+        spoken = waffle_text(text or "", stereo=model in _TWO_CHANNELS)
         if not spoken:
             raise ValueError("Nothing to speak after removing markup Aniwaffle cannot read")
         body = {"text": spoken, "voice_id": voice or DEFAULT_VOICE, "output_format": self._format()}
